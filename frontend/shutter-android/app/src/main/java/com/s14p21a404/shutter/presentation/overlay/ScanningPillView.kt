@@ -11,6 +11,7 @@ import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.s14p21a404.shutter.data.detector.real.RealDeepfakeDetector
 
 /**
  * 레퍼런스 기반 스캐닝 인디케이터.
@@ -20,10 +21,18 @@ import android.widget.TextView
  * │  [로고]  |||||||||||   │  ← 로고 아이콘 + 음파 애니메이션
  * │  ⟳ 대화 내용 분석      │  ← 스피너 + 텍스트
  * └────────────────────────┘
+ * 
+ * 변경 후
+ * ┌─────────────────────────────┐
+ * │  대화 내용 분석  |||||||||||  │  ← 텍스트 + 음파 애니메이션
+ * │  딥페이크 탐지  [ㅁㅁㅁㅁ]     │  ← 텍스트 + progress bar(칸 개수 : RealDeepfakeDetector.BUFFER_SIZE)
+ * └─────────────────────────────┘
+ * 
  */
 class ScanningPillView(context: Context) : LinearLayout(context) {
 
     private val waveView: SoundWaveView
+    private var progressBarContainer: LinearLayout? = null
 
     init {
         orientation = VERTICAL
@@ -42,19 +51,19 @@ class ScanningPillView(context: Context) : LinearLayout(context) {
         val vPad = dpToPx(12)
         setPadding(hPad, vPad, hPad, vPad)
 
-        // ── Row 1: 로고 + 음파 애니메이션 ──
+        // ── Row 1: "대화 내용 분석" + 음파 애니메이션 ──
         val row1 = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        // 로고 아이콘 (res/drawable/logo.png)
-        val logoView = ImageView(context).apply {
-            setImageResource(context.resources.getIdentifier("logo", "drawable", context.packageName))
-            scaleType = ImageView.ScaleType.FIT_CENTER
+        // "대화 내용 분석" 텍스트
+        val label1Tv = TextView(context).apply {
+            text = "대화 내용 분석"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(Color.parseColor("#4B5563")) // gray-600
         }
-        val logoSize = dpToPx(24)
-        row1.addView(logoView, LayoutParams(logoSize, logoSize).apply {
+        row1.addView(label1Tv, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
             marginEnd = dpToPx(8)
         })
 
@@ -66,33 +75,82 @@ class ScanningPillView(context: Context) : LinearLayout(context) {
             bottomMargin = dpToPx(8)
         })
 
-        // ── Row 2: 스피너 + "대화 내용 분석" ──
+        // ── Row 2: "딥페이크 탐지" + 프로그레스바 ──
         val row2 = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        // 스피너 (회전하는 원형 뷰)
-        val spinnerView = SpinnerView(context)
-        val spinnerSize = dpToPx(14)
-        row2.addView(spinnerView, LayoutParams(spinnerSize, spinnerSize).apply {
-            marginEnd = dpToPx(8)
-        })
-
-        // "대화 내용 분석" 텍스트
-        val labelTv = TextView(context).apply {
-            text = "대화 내용 분석"
+        // "딥페이크 탐지" 텍스트
+        val label2Tv = TextView(context).apply {
+            text = "딥페이크 탐지"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(Color.parseColor("#4B5563")) // gray-600
         }
-        row2.addView(labelTv)
+        row2.addView(label2Tv, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+            marginEnd = dpToPx(8)
+        })
+
+        progressBarContainer = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        
+        val maxBlocks = RealDeepfakeDetector.BUFFER_SIZE
+        for (i in 0 until maxBlocks) {
+            val block = View(context).apply {
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#E5E7EB")) // gray-200 base
+                    cornerRadius = dpToPx(4).toFloat()
+                }
+            }
+            // 음파 애니메이션과 같은 너비를 가져가기 위해 weight 사용
+            val params = LayoutParams(0, dpToPx(8), 1f)
+            if (i < maxBlocks - 1) {
+                params.marginEnd = dpToPx(4)
+            }
+            progressBarContainer?.addView(block, params)
+        }
+        // 전체 길이를 waveView 길이(110dp)에 맞춤
+        row2.addView(progressBarContainer, LayoutParams(dpToPx(110), LayoutParams.WRAP_CONTENT))
 
         addView(row2, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+
+        // 안드로이드 스튜디오 미리보기(Design 탭)에서 데이터 연동 UI를 확인하기 위한 코드
+        if (isInEditMode) {
+            // 임의의 데이터: 가짜(true), 진짜(false)를 넣어서 1번째와 2번째 탭 색상 표시
+            updateDeepfakeProgress(listOf(true, false))
+        }
+    }
+
+    /**
+     * 진행 상황 및 각 판별 결과에 따라 프로그레스 바의 칸 색상을 채움
+     * @param history 진행된 칸들의 참거짓 이력 리스트 (가짜면 true, 진짜면 false)
+     */
+    fun updateDeepfakeProgress(history: List<Boolean>) {
+        val container = progressBarContainer ?: return
+        val maxBlocks = container.childCount
+
+        for (i in 0 until maxBlocks) {
+            val block = container.getChildAt(i)
+            
+            val bg = GradientDrawable().apply {
+                if (i < history.size) {
+                    val isFake = history[i]
+                    // 가짜면 분홍색(#D03770), 진짜면 파란색(#6CAEEA)
+                    val color = if (isFake) Color.parseColor("#D03770") else Color.parseColor("#6CAEEA")
+                    setColor(color)
+                } else {
+                    setColor(Color.parseColor("#E5E7EB")) // 회색 빈칸
+                }
+                cornerRadius = dpToPx(4).toFloat()
+            }
+            block.background = bg
+        }
     }
 
     fun startAnimation() {
         waveView.startAnimation()
-        // SpinnerView는 자동 시작
     }
 
     fun stopAnimation() {
@@ -200,56 +258,4 @@ class ScanningPillView(context: Context) : LinearLayout(context) {
         }
     }
 
-    // ─────────────────────────────────────────────
-    // 내부: 스피너 (회전하는 원호)
-    // ─────────────────────────────────────────────
-
-    private class SpinnerView(context: Context) : View(context) {
-        private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#60A5FA") // blue-400
-            style = Paint.Style.STROKE
-            strokeWidth = dpToPx(context, 2).toFloat()
-            strokeCap = Paint.Cap.ROUND
-        }
-        private val arcRect = RectF()
-        private var rotationAngle = 0f
-
-        private val animator = ValueAnimator.ofFloat(0f, 360f).apply {
-            duration = 1000
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = LinearInterpolator()
-            addUpdateListener {
-                rotationAngle = it.animatedValue as Float
-                invalidate()
-            }
-            start()
-        }
-
-        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-            super.onSizeChanged(w, h, oldw, oldh)
-            val inset = arcPaint.strokeWidth
-            arcRect.set(inset, inset, w.toFloat() - inset, h.toFloat() - inset)
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            canvas.save()
-            canvas.rotate(rotationAngle, width / 2f, height / 2f)
-            // 3/4 원호 (270도) — 위쪽이 투명 (border-t-transparent)
-            canvas.drawArc(arcRect, 0f, 270f, false, arcPaint)
-            canvas.restore()
-        }
-
-        override fun onDetachedFromWindow() {
-            super.onDetachedFromWindow()
-            animator.cancel()
-        }
-
-        companion object {
-            private fun dpToPx(context: Context, dp: Int): Int = TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP, dp.toFloat(),
-                context.resources.displayMetrics
-            ).toInt()
-        }
-    }
 }
