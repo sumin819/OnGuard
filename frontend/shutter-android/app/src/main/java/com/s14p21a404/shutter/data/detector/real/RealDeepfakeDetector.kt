@@ -242,6 +242,6 @@ class RealDeepfakeDetector(private val context: Context) : DeepfakeDetector {
 
     companion object {
         private const val TAG = "RealDeepfakeDetector"
-        const val BUFFER_SIZE = 3 // 원래 10
+        const val BUFFER_SIZE = 4 // 원래 10
     }
 }
