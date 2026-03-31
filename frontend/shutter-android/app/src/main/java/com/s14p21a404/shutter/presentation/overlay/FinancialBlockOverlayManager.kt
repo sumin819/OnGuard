@@ -612,7 +612,7 @@ class FinancialBlockOverlayManager(private val context: Context) {
         }
 
         val sttTags = com.s14p21a404.shutter.presentation.service.SttTagBridge.tags.value
-        val tagLabels = if (sttTags.isNotEmpty()) sttTags else listOf("# 금융 거래", "# 개인정보 요구")
+        val tagLabels = if (sttTags.isNotEmpty()) sttTags else listOf("# 금융 거래")
         tagLabels.forEach { label ->
             val chip = TextView(context).apply {
                 text = label
