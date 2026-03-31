@@ -61,6 +61,10 @@ class RealDeepfakeDetector(private val context: Context) : DeepfakeDetector {
         onResultCallback = onResult
         onFrameResultCallback = onFrameResult
         resultBuffer.clear()  // 시작 시 초기화
+        
+        // 새 사이클이 시작될 때 진행도를 0으로 초기화하는 이벤트를 방출
+        onFrameResultCallback?.invoke(DeepfakeDetectionResult(detected = false, progress = 0, bufferHistory = emptyList(), rawResultJson = "STARTING_NEW_CYCLE"))
+        
         detectionStartTime = System.currentTimeMillis()
         isFakeDetected = false
         lastFakeProb = 0f
@@ -144,14 +148,17 @@ class RealDeepfakeDetector(private val context: Context) : DeepfakeDetector {
 
                 lastFakeProb = result.fakeProb
 
-                onFrameResultCallback?.invoke(result)
-
                 // 버퍼 집계는 Thread-Safe하게 변경
                 synchronized(resultBuffer) {
                     resultBuffer.add(result)
-                    Log.d(TAG, "결과 누적 ${resultBuffer.size}/$BUFFER_SIZE")
+                    val currentProgress = resultBuffer.size
+                    val history = resultBuffer.map { it.detected }
+                    Log.d(TAG, "결과 누적 $currentProgress/$BUFFER_SIZE")
+                    
+                    // 현재 진행도 및 개별 판정 결과를 포함하여 프레임 방출
+                    onFrameResultCallback?.invoke(result.copy(progress = currentProgress, bufferHistory = history))
 
-                    if (resultBuffer.size >= BUFFER_SIZE) {
+                    if (currentProgress >= BUFFER_SIZE) {
                         val averaged = averageResults(resultBuffer.toList())
                         
                         isFakeDetected = averaged.detected
@@ -235,6 +242,6 @@ class RealDeepfakeDetector(private val context: Context) : DeepfakeDetector {
 
     companion object {
         private const val TAG = "RealDeepfakeDetector"
-        private const val BUFFER_SIZE = 3 // 원래 10
+        const val BUFFER_SIZE = 4 // 원래 10
     }
 }

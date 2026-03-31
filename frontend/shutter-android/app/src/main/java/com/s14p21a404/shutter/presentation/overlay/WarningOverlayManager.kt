@@ -295,6 +295,14 @@ class WarningOverlayManager(
         scanningPillView = null
     }
 
+    /** 스캐닝 진행도 및 개별 판정 결과를 업데이트합니다. */
+    fun updateScanningProgress(history: List<Boolean>) {
+        if (!enabled) return
+        handler.post {
+            scanningPillView?.updateDeepfakeProgress(history)
+        }
+    }
+
     // ─────────────────────────────────────────────
     // 2) ROI Bounding Box + 3) Bottom Sheet
     // ─────────────────────────────────────────────

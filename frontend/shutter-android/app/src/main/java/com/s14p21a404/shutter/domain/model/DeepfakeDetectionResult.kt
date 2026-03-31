@@ -19,7 +19,9 @@ data class DeepfakeDetectionResult(
     val fakeProb: Float = 0f,
     val roi: FloatArray? = null,       // [minX, minY, maxX, maxY] 상대좌표, 미검출 시 null
     val timestamp: Long = System.currentTimeMillis(),
-    val rawResultJson: String? = null  // NDK로부터 받은 전체 JSON (텔레메트리용 추가 필드 포함)
+    val rawResultJson: String? = null, // NDK로부터 받은 전체 JSON (텔레메트리용 추가 필드 포함)
+    val progress: Int = -1,            // 현재 버퍼 진행도 (0 ~ BUFFER_SIZE), -1이면 무시
+    val bufferHistory: List<Boolean>? = null // 버퍼 내 프레임들의 판정(detected) 이력
 ) {
     /** roi 편의 접근 */
     val roiMinX: Float get() = roi?.getOrNull(0) ?: 0f
@@ -35,6 +37,7 @@ data class DeepfakeDetectionResult(
                 && fakeProb == other.fakeProb
                 && roi.contentEqualsNullable(other.roi)
                 && timestamp == other.timestamp
+                && progress == other.progress
     }
 
     override fun hashCode(): Int {
@@ -42,11 +45,13 @@ data class DeepfakeDetectionResult(
         result = 31 * result + fakeProb.hashCode()
         result = 31 * result + (roi?.contentHashCode() ?: 0)
         result = 31 * result + timestamp.hashCode()
+        result = 31 * result + progress.hashCode()
+        result = 31 * result + (bufferHistory?.hashCode() ?: 0)
         return result
     }
 
     override fun toString(): String {
-        return "DeepfakeDetectionResult(detected=$detected, fakeProb=$fakeProb, roi=${roi?.contentToString()}, timestamp=$timestamp)"
+        return "DeepfakeDetectionResult(detected=$detected, fakeProb=$fakeProb, roi=${roi?.contentToString()}, timestamp=$timestamp, progress=$progress)"
     }
 }
 
