@@ -230,6 +230,7 @@ fun VideoCallScreen(
             whisperHelper.onResult = null
             whisperHelper.onAnalysisResult = null
             com.s14p21a404.shutter.presentation.service.SttTagBridge.clear()
+            whisperHelper.release()
         }
     }
 
