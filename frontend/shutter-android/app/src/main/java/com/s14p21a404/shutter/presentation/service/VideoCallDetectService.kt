@@ -655,8 +655,8 @@ class VideoCallDetectService : Service() {
         var isRunning: Boolean = false
         private const val NOTIFICATION_ID = 1001
 
-        /** 비딥페이크 사이클 후 재탐지까지 대기 시간: 20초 */
-        private const val RESCAN_COOLDOWN_MS = 20_000L
+        /** 비딥페이크 사이클 후 재탐지까지 대기 시간: 1초 */
+        private const val RESCAN_COOLDOWN_MS = 1_000L
 
         /** GPS 전송 주기: 10초 */
         private const val GPS_SEND_INTERVAL_MS = 10_000L
