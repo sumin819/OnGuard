@@ -34,8 +34,10 @@ class ScreenCaptureManager(
 ) {
     // 기기 실제 화면 해상도·DPI
     private val displayMetrics = context.resources.displayMetrics
-    private val captureWidth = displayMetrics.widthPixels
-    private val captureHeight = displayMetrics.heightPixels
+    // 💡 최적화: 가로를 ONNX 모델 입력 사이즈(256)에 맞추되, 세로는 비율을 유지 (약 256 x 554)
+    // 256x256 고정 시 화면이 눌려서(squished) OpenCV 얼굴 인식 모델이 인식을 못하는 부작용 방지
+    private val captureWidth = 256
+    private val captureHeight = (displayMetrics.heightPixels.toFloat() / displayMetrics.widthPixels * 256).toInt()
     private val densityDpi = displayMetrics.densityDpi
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
