@@ -281,11 +281,17 @@ class VideoCallDetectService : Service() {
             }
         }
 
-        // 프레임별 실시간 결과 관찰 → ROI + fakeProb 매 프레임 갱신
+        // 프레임별 실시간 결과 관찰 → ROI + fakeProb + 스캐닝 진행도 갱신
         serviceScope.launch {
             detectUseCase.observeFrameResults().collect { frameResult ->
                 // 통화 종료 후 캡처 스레드에서 늦게 도착한 잔존 프레임 결과 무시
                 if (!isVideoCallSessionActive) return@collect
+                
+                // 추론 프로그레스 바 갱신 (OpenCV 결과 등 -1인 경우는 무시)
+                if (frameResult.progress != -1) {
+                    warningOverlayManager.updateScanningProgress(frameResult.bufferHistory ?: emptyList())
+                }
+                
                 // ROI 박스 위치 및 fakeProb — 박스가 존재할 때만 내부에서 동작하므로 항상 호출 가능
                 warningOverlayManager.updateRoiRealtime(frameResult)
                 if (isDeepfakeDetected) {
