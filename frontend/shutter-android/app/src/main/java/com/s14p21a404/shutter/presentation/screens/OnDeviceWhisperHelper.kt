@@ -133,8 +133,15 @@ class OnDeviceWhisperHelper(private val context: Context) {
             }
 
             Log.d("WhisperSTT", "🎙️ WhisperKit 오디오 초기화 시작...")
-            whisperKit?.init(frequency = 16000, channels = 1, duration = 0)
-            Log.d("WhisperSTT", "✅ WhisperKit 오디오 초기화 완료")
+            try {
+                whisperKit?.init(frequency = 16000, channels = 1, duration = 0)
+                Log.d("WhisperSTT", "✅ WhisperKit 오디오 초기화 완료")
+            } catch (e: Exception) {
+                // AudioRecord AppOps 거부 시 (두 번째 통화 등) C++ 크래시 방지
+                // transcribe(byteArray) 경로는 AudioRecord 없이도 동작하므로 계속 진행
+                Log.w("WhisperSTT", "⚠️ WhisperKit 오디오 초기화 실패 — Agora 오디오 transcribe 모드로 계속 진행", e)
+                isInitialized = true  // 모델은 로드됐으므로 transcribe 허용
+            }
             
         } catch (e: Exception) {
             Log.e("WhisperSTT", "❌ Error initializing WhisperKit audio: ${e.message}")
@@ -193,12 +200,15 @@ class OnDeviceWhisperHelper(private val context: Context) {
     }
 
     fun release() {
+        isInitialized = false
         try {
-            isInitialized = false
             whisperKit?.deinitialize()
         } catch (e: Exception) {
             Log.e("WhisperSTT", "Error releasing resources", e)
         }
+        // 다음 통화에서 init()이 무효한 인스턴스를 재사용하지 않도록 null 처리
+        // preloadModel()이 새 인스턴스를 생성하며, 모델 파일은 캐시되어 있으므로 로드가 빠름
+        whisperKit = null
     }
 
     suspend fun analyzeTextWithGMS(text: String) = withContext(Dispatchers.IO) {

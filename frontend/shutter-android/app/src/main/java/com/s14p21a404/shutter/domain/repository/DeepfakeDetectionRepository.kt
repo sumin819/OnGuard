@@ -49,4 +49,10 @@ interface DeepfakeDetectionRepository {
      * 바텀시트가 뜰 때 활성화, 닫힐 때 비활성화.
      */
     fun setFaceTrackingEnabled(enabled: Boolean)
+
+    /**
+     * MediaProjection이 만료되어 새 권한 동의가 필요할 때 이벤트를 발행한다.
+     * Service → MainActivity로 권한 재요청을 전달하는 데 사용.
+     */
+    fun observeMediaProjectionExpired(): Flow<Unit>
 }
