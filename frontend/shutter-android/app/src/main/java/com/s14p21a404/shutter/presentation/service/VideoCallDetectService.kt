@@ -281,6 +281,15 @@ class VideoCallDetectService : Service() {
             }
         }
 
+        // MediaProjection 만료 이벤트 관찰 → MainActivity에 권한 재요청 위임
+        serviceScope.launch {
+            detectionRepository.observeMediaProjectionExpired().collect {
+                Log.w(TAG, "MediaProjection 만료 감지 — 권한 재요청 필요")
+                isMediaProjectionEnabled = false
+                onMediaProjectionExpired?.invoke()
+            }
+        }
+
         // 프레임별 실시간 결과 관찰 → ROI + fakeProb + 스캐닝 진행도 갱신
         serviceScope.launch {
             detectUseCase.observeFrameResults().collect { frameResult ->
@@ -683,5 +692,12 @@ class VideoCallDetectService : Service() {
          */
         @Volatile
         var onInAppDeepfakeDetected: (() -> Unit)? = null
+
+        /**
+         * MediaProjection이 만료되어 새 권한 동의가 필요할 때 호출된다.
+         * MainActivity에서 등록하고 화면 캡처 권한 재요청에 활용한다.
+         */
+        @Volatile
+        var onMediaProjectionExpired: (() -> Unit)? = null
     }
 }
