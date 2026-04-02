@@ -174,6 +174,19 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.checkAllPermissions()
+
+        VideoCallDetectService.onMediaProjectionExpired = {
+            runOnUiThread {
+                Log.d(TAG, "MediaProjection 만료 — 화면 캡처 권한 재요청")
+                val projectionManager = getSystemService(MediaProjectionManager::class.java)
+                screenCaptureLauncher.launch(projectionManager.createScreenCaptureIntent())
+            }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        VideoCallDetectService.onMediaProjectionExpired = null
     }
 
     private fun requestAccessibilityPermission() {

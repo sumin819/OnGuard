@@ -50,6 +50,12 @@ class DeepfakeDetectionRepositoryImpl(
         extraBufferCapacity = 8
     )
 
+    private val _mediaProjectionExpired = MutableSharedFlow<Unit>(
+        replay = 0,
+        extraBufferCapacity = 1
+    )
+
+
     // ── 화면 캡처 내부 관리 ──
     private var captureContext: Context? = null
     private var mediaProjection: MediaProjection? = null
@@ -67,6 +73,8 @@ class DeepfakeDetectionRepositoryImpl(
     override fun observeDetectionResults(): Flow<DeepfakeDetectionResult> = _results.asSharedFlow()
 
     override fun observeFrameResults(): Flow<DeepfakeDetectionResult> = _frameResults.asSharedFlow()
+
+    override fun observeMediaProjectionExpired(): Flow<Unit> = _mediaProjectionExpired.asSharedFlow()
 
     override fun startDetection() {
         Log.d(TAG, "감지 및 모델 로드 시작")
@@ -127,11 +135,7 @@ class DeepfakeDetectionRepositoryImpl(
         val projection = mediaProjection
         if (ctx == null || projection == null) {
             Log.w(TAG, "MediaProjection 없음 — 화면 캡처 불가 (감지는 Stub으로 동작)")
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                ctx?.let {
-                    android.widget.Toast.makeText(it, "화면 캡처 권한이 만료되었습니다. 보호를 껐다 켜주세요.", android.widget.Toast.LENGTH_LONG).show()
-                }
-            }
+            _mediaProjectionExpired.tryEmit(Unit)
             return
         }
 
@@ -142,10 +146,11 @@ class DeepfakeDetectionRepositoryImpl(
         )
         try {
             screenCaptureManager?.startCapture()
-        } catch (e: SecurityException) {
+        } catch (e: Exception) {
             Log.e(TAG, "MediaProjection 토큰 만료/재사용 불가 — 캡처 시작 실패", e)
             screenCaptureManager = null
             mediaProjection = null
+            _mediaProjectionExpired.tryEmit(Unit)
         }
     }
 
